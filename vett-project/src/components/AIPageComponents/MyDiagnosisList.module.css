@@ -1,0 +1,27 @@
+.pageWrapper {
+  width:90%;
+  padding:20px;
+  margin:0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: #f9f9f9;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  margin-bottom: 30px;
+  max-height: 650px;
+  overflow:auto;
+}
+.pageWrapper::-webkit-scrollbar{ width:8px; }
+.pageWrapper::-webkit-scrollbar-thumb{ background:#7d8085; border-radius:10px; }
+.pageWrapper::-webkit-scrollbar-track{ background:#e5e5e5; }
+
+.description{
+  font-weight: bold;
+  font-size: 14px;
+  text-align: center;
+  margin-bottom:0;
+  color:#333;
+}

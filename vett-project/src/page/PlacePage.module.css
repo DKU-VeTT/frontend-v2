@@ -1,0 +1,91 @@
+.map_page_wrapper {
+  position: relative;
+  height: calc(100vh - 120px); /* Header/Footer 제외 */
+  width: 100%;
+}
+
+.button_panel {
+  margin-top: 60px;
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.button_panel button {
+  background-color: #9675e4;
+  color: white;
+  font-weight: bold;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  width: 100%;
+}
+
+.button_panel button:hover {
+  background-color: #6428f1;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+
+.roadviewOverlay {
+  position: fixed;
+  top: 100px;
+  right: 30px;
+  width: 620px;
+  height: 400px;
+  background: white;
+  border-radius: 12px;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.closeRoadview {
+  align-self: flex-end;
+  background: transparent;
+  border: none;
+  font-size: 18px;
+  color: #666;
+  cursor: pointer;
+}
+
+
+@media (max-width: 768px) {
+  .button_panel {
+    flex-direction: column;
+    top: 15px;
+    left: 15px;
+    right: 15px;
+    width: auto;
+  }
+
+  .button_panel button {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .button_panel {
+    flex-direction: column;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .button_panel button {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+}
