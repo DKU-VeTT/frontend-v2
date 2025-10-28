@@ -1,6 +1,7 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 import { reIssueTokenService } from "./AuthService";
+import { v4 as uuidv4 } from 'uuid';
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_CONFIG_ACTIVE === 'local' 
@@ -89,10 +90,10 @@ apiClient.interceptors.response.use(
   }
 );
 
-export const getPlacesService = async (page,size) => {
+export const getPlacesService = async () => {
 
     try{
-        const placeResponse = await apiClient.get(`?page=${page}&size=${size}`);
+        const placeResponse = await apiClient.get('');
         return await placeResponse.data;
     }catch(error){
         if (error.response){
@@ -159,9 +160,8 @@ export const getPlacesByDistService = async (category,isOpen,latitude,longitude)
 
     try{
         const params = new URLSearchParams();
-
-        params.set("category", category);
-        params.set("latitude",latitude);
+        if (category !== "") params.set("category", category);
+        params.set("latitude", latitude);
         params.set("longitude",longitude);
         if (typeof isOpen === "boolean"){
             params.set("isOpen",String(isOpen));
@@ -185,6 +185,26 @@ export const getPlacesByDistService = async (category,isOpen,latitude,longitude)
     }
 };
 
+export const getRegionCodeService = async () => {
+    try{
+        const placeResponse = await apiClient.get(`/region`);
+        return await placeResponse.data;
+    }catch(error){
+        if (error.response){
+            return error.response.data;
+        }
+        toast.error(`일시적 네트워크 오류입니다.\n 잠시 후 다시 시도해주세요.`, {
+            position: "top-center",
+            autoClose: 2000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+            progress: undefined,
+        });
+        return { success : false }
+    }
+}
 export const getPlacesByFilterService = async (category,region,isParking,isOpen,isInside,isOutside) => {
 
     try{
@@ -219,7 +239,8 @@ export const getPlacesByFilterService = async (category,region,isParking,isOpen,
 export const saveBookmarkService = async (placeId) => {
 
     try{
-        const bookmakrResponse = await apiClient.post(`/boormark/${placeId}`);
+        const idempotencyKey = uuidv4();
+        const bookmakrResponse = await apiClient.post(`/bookmark/${placeId}`,null,{ headers: { 'Idempotency-Key': idempotencyKey }});
         return await bookmakrResponse.data;
     }catch(error){
         if (error.response){
@@ -241,7 +262,29 @@ export const saveBookmarkService = async (placeId) => {
 export const getBookmarkService = async () => {
 
     try{
-        const bookmakrResponse = await apiClient.get(`/boormark`);
+        const bookmakrResponse = await apiClient.get(`/bookmark`);
+        return await bookmakrResponse.data;
+    }catch(error){
+        if (error.response){
+            return error.response.data;
+        }
+        toast.error(`일시적 네트워크 오류입니다.\n 잠시 후 다시 시도해주세요.`, {
+            position: "top-center",
+            autoClose: 2000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+            progress: undefined,
+        });
+        return { success : false }
+    }
+};
+
+export const isBookmarkService = async (placeId) => {
+
+    try{
+        const bookmakrResponse = await apiClient.get(`/bookmark/${placeId}`);
         return await bookmakrResponse.data;
     }catch(error){
         if (error.response){
@@ -263,7 +306,7 @@ export const getBookmarkService = async () => {
 export const deleteBookmarkService = async (bookmarkId) => {
 
     try{
-        const bookmakrResponse = await apiClient.delete(`/boormark/${bookmarkId}`);
+        const bookmakrResponse = await apiClient.delete(`/bookmark/${bookmarkId}`);
         return await bookmakrResponse.data;
     }catch(error){
         if (error.response){
@@ -281,3 +324,31 @@ export const deleteBookmarkService = async (bookmarkId) => {
         return { success : false }
     }
 };
+
+export const getRouteInfoService = async (statLatitude,statLongitude,desLatitude,desLongitude)  => {
+     
+    try{
+        const params = new URLSearchParams();
+        params.set("statLatitude", statLatitude);
+        params.set("statLongitude", statLongitude);
+        params.set("desLatitude", desLatitude);
+        params.set("desLongitude", desLongitude);
+
+        const routeResponse = await apiClient.get(`/kakao/route?${params.toString()}`);
+        return await routeResponse.data;
+    }catch(error){
+        if (error.response){
+            return error.response.data;
+        }
+        toast.error(`일시적 네트워크 오류입니다.\n 잠시 후 다시 시도해주세요.`, {
+            position: "top-center",
+            autoClose: 2000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+            progress: undefined,
+        });
+        return { success : false }
+    }
+}

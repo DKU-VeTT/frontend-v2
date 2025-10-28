@@ -1,5 +1,6 @@
 import axios from "axios";
 import { toast } from "react-toastify";
+import { v4 as uuidv4 } from 'uuid';
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_CONFIG_ACTIVE === 'local' 
@@ -32,7 +33,10 @@ export const checkDuplicateUserIdService = async (userId) => {
 
 export const signupService = async (signupRequest) => {
     try {
-        const signupResponse = await apiClient.post('/signup', signupRequest);
+        const idempotencyKey = uuidv4();
+        const signupResponse = await apiClient.post('/signup', signupRequest, { 
+                headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return await signupResponse.data;
     } catch (error) {
         if (error.response){
@@ -53,7 +57,10 @@ export const signupService = async (signupRequest) => {
 
 export const signinService = async (signinRequest) => {
     try {
-        const signinResponse = await apiClient.post('/login', signinRequest);
+        const idempotencyKey = uuidv4();
+        const signinResponse = await apiClient.post('/login', signinRequest,{ 
+                headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return signinResponse.data;
     } catch (error) {
         if (error.response){
@@ -96,7 +103,10 @@ export const findIdService = async (name,email) => {
 
 export const sendVerifyCodeService = async (userId) => {
     try{
-        const sendVerifyCodeResponse = await apiClient.post(`/find-password/certificate?userId=${userId}`);
+        const idempotencyKey = uuidv4();
+        const sendVerifyCodeResponse = await apiClient.post(`/find-password/certificate?userId=${userId}`,{ 
+                headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return await sendVerifyCodeResponse.data;
     }catch (error){
         if (error.response){
@@ -159,7 +169,10 @@ export const changePasswordService = async (userId,passwordChangeRequest) => {
 
 export const reIssueTokenService = async (refreshToken) => {
     try{
-        const reissueTokenResponse = await apiClient.post(`/reissue?refreshToken=${refreshToken}`);
+        const idempotencyKey = uuidv4();
+        const reissueTokenResponse = await apiClient.post(`/reissue?refreshToken=${refreshToken}`,null, { 
+            headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return await reissueTokenResponse.data;
     }catch (error){
         if (error.response){

@@ -1,60 +1,153 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getPlacesByKeywordService } from '../../api/PlaceService';
 import { motion, AnimatePresence } from 'framer-motion';
-import classes from './KeywordForm.module.css';
+import { getPlacesByKeywordService } from '../../api/PlaceService';
+import classes from '../PlacePageComponents/KeywordForm.module.css';
+import { FaLocationDot } from "react-icons/fa6";
 
 const useDebounce = (value, delay) => {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debouncedValue;
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setDebounced(value), delay); return () => clearTimeout(t); }, [value, delay]);
+  return debounced;
 };
 
-const KeywordForm = ({ onSelectPlace }) => {
+const categoryTranslations = {
+  'GROOMING': '반려동물 미용',
+  'HOSPITAL': '동물병원',
+  'PET_SUPPLIES': '반려동물 용품',
+  'PHARMACY': '동물약국',
+  'TOUR': '여행지'
+};
+
+const KeywordForm = ({ onSelect }) => {
+
   const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 400);
+  const debouncedQuery = useDebounce(query, 300);
   const [results, setResults] = useState([]);
+  const [displayed, setDisplayed] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState(null);
+  const observerRef = useRef(null);
+  const inputRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const goPlaceDetailHandler = (contentInfo) => {
+      clearQuery();
+      onSelect(contentInfo,"vet");
+  };
 
   useEffect(() => {
-    const fetch = async () => {
-      if (!debouncedQuery.trim()) {
-        setResults([]);
+    const fetchData = async () => {
+      const q = debouncedQuery.trim();
+      if (!q) {
+        setResults([]); setDisplayed([]); setPage(1); setError(null); setActiveIndex(-1);
         return;
       }
-      const response = await getPlacesByKeywordService(debouncedQuery);
-      if (response.success) setResults(response.data.places);
+      setLoading(true); setError(null); setActiveIndex(-1); setPage(1);
+      try {
+        const res = await getPlacesByKeywordService(q);
+        if (res?.success) {
+          const conv = (res.data || []);
+          setResults(conv);
+          setDisplayed(conv.slice(0, 20));
+        } else {
+          setResults([]); setDisplayed([]); setError('검색 실패');
+        }
+      } catch {
+        setResults([]); setDisplayed([]); setError('네트워크 오류');
+      }
+      setLoading(false);
     };
-    fetch();
+    fetchData();
   }, [debouncedQuery]);
+
+  useEffect(() => {
+    if (results.length === 0) return;
+    const obs = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && displayed.length < results.length) {
+        const next = page + 1;
+        setPage(next);
+        setDisplayed(results.slice(0, next * 20));
+      }
+    }, { threshold: 1.0 });
+    if (observerRef.current) obs.observe(observerRef.current);
+    return () => obs.disconnect();
+  }, [results, displayed, page]);
+
+  const showDropdown = displayed.length > 0 && !error;
+  const clearQuery = () => { setQuery(''); setResults([]); setDisplayed([]); setActiveIndex(-1); inputRef.current?.focus(); };
+
+  const onKeyDown = (e) => {
+    if (!showDropdown) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, displayed.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter') {
+      if (activeIndex >= 0) {
+        e.preventDefault();
+        goPlaceDetailHandler(displayed[activeIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      clearQuery();
+    }
+  };
 
   return (
     <div className={classes.searchContainer}>
-      <input
-        className={classes.searchInput}
-        placeholder="장소나 지역명을 검색하세요"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <div className={classes.resultsContainer}>
-        <AnimatePresence>
-          {results.map((place, idx) => (
-            <motion.div
-              key={place.id}
-              className={classes.resultItem}
-              onClick={() => onSelectPlace(place)}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              transition={{ duration: 0.3, delay: idx * 0.05 }}
-            >
-              <div className={classes.placeName}>{place.placeName}</div>
-              <div className={classes.regionCode}>{place.regionCode}</div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+      <div className={classes.inputWrap} data-loading={loading ? 'true' : 'false'}>
+        <span className={classes.iconSearch} aria-hidden />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="장소, 상호명을 검색하세요"
+          className={classes.searchInput}
+          aria-autocomplete="list"
+          aria-expanded={showDropdown}
+        />
       </div>
+
+      <AnimatePresence>
+        {showDropdown && (
+          <motion.div
+            className={classes.dropdown}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+          >
+            <div className={classes.list} role="listbox">
+              {displayed.map((r, idx) => (
+                <div
+                  key={r.id}
+                  role="option"
+                  aria-selected={activeIndex === idx}
+                  className={`${classes.item} ${activeIndex === idx ? classes.active : ''}`}
+                  onMouseDown={() => goPlaceDetailHandler(r)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                >
+                  <div className={classes.itemIcon}><FaLocationDot/></div>
+                  <div className={classes.itemBody}>
+                    <div className={classes.itemTitle}>{r.placeName}</div>
+                    <div className={classes.itemMeta}>
+                      <span>{categoryTranslations[r.category]}</span>
+                      <span className={classes.dot}>·</span>
+                      <span>{r.phoneNumber}</span>
+                    </div>
+                    <div className={classes.itemAddr}>{r.address}</div>
+                  </div>
+                </div>
+              ))}
+              <div ref={observerRef} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

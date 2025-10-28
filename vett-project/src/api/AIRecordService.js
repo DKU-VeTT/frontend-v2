@@ -115,8 +115,7 @@ export const getAllChatHistoryService = async (sessionId) => {
 export const saveChatHistoryService = async (chatBotCreateRequest) => {
 
     try{
-        
-        const chatBotResponse = await apiClient.post('/chatbot',chatBotCreateRequest);
+        const chatBotResponse = await apiClient.post('/chatbot', chatBotCreateRequest);
         return await chatBotResponse.data;
     }catch(error){
         if (error.response){
@@ -164,7 +163,7 @@ export const saveNewChatBotRoomService = async (title) => {
         const chatBotResponse = await apiClient.post('/chatbot/room',null, { 
             headers: { 'Idempotency-Key': idempotencyKey },
             params: { title } },{    
-            });
+        });
         return await chatBotResponse.data;
     }catch(error){
         if (error.response){
@@ -252,11 +251,16 @@ export const getMyDiagnosisService = async () => {
 export const saveDiagnosisService = async (file,data) => {
 
   try{
+        const idempotencyKey = uuidv4();
         const formData = new FormData();
         formData.append("file", file);
         const json = new Blob([JSON.stringify(data)], { type: "application/json" });
         formData.append("data", json, "data.json");
-        const diagnosisResponse = await apiClient.post(`/diagnosis`,formData);
+        const diagnosisResponse = await apiClient.post(`/diagnosis`,formData,
+            { 
+                headers: { 'Idempotency-Key': idempotencyKey },
+            }
+        );
       return await diagnosisResponse.data;
   }catch(error){
       if (error.response){

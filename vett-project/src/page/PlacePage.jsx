@@ -1,120 +1,157 @@
-import React, { useEffect, useState } from 'react';
-import Header from "../components/LayoutComponents/Header";
-import Footer from "../components/LayoutComponents/Footer";
-
-import PlaceMap from '../components/PlacePageComponents/PlaceMap';
-import EmergencyButton from '../components/PlacePageComponents/EmergencyForm';
-import FilterForm from '../components/PlacePageComponents/FilterForm';
-import KeywordForm from '../components/PlacePageComponents/KeywordForm';
-import Modal from '../components/PlacePageComponents/PlaceModal';
-import { getPlacesByDistService } from '../api/PlaceService';
-import RoadView from '../components/PlacePageComponents/RoadView';
-
+import React, { useState } from 'react';
+import { IoIosArrowBack } from "react-icons/io";
+import { motion, AnimatePresence } from 'framer-motion';
+import { useGeoLocation } from "../hooks/useGeoLocation";
 import classes from './PlacePage.module.css';
 
-const DEFAULT_COORDINATE = { latitude: 37.3211, longitude: 127.1325 };
+import Footer from '../components/LayoutComponents/Footer';
+import KeywordForm from '../components/PlacePageComponents/KeywordForm';
+import FilterForm from '../components/PlacePageComponents/FilterForm';
+import KakaoMap from '../components/PlacePageComponents/maps/KakaoMap';
+import SettingBar from '../components/PlacePageComponents/SettingBar';
+import PlaceContentList from '../components/PlacePageComponents/PlaceContentList';
+import PlaceDetail from '../components/PlacePageComponents/PlaceDetail';
+import { FaStar, FaRegStar  } from "react-icons/fa";
+import { isBookmarkService, saveBookmarkService, deleteBookmarkService } from '../api/PlaceService';
+import { toast } from 'react-toastify';
+import BookmarkList from '../components/PlacePageComponents/bookmark/BookmarkList';
+
+const geolocationOptions = {
+    enableHighAccuracy: true,
+    timeout: 1000 * 10,
+    maximumAge: 1000 * 3600 * 24,
+}
 
 const PlacePage = () => {
-  const [roadViewPlace, setRoadViewPlace] = useState(null);//로드뷰 상태
-  const [myLocation, setMyLocation] = useState(DEFAULT_COORDINATE); // 내 위치 마커용
-  const [mapCenter, setMapCenter] = useState(DEFAULT_COORDINATE);   // 지도 중심 이동용
+   
+  const [mode, setMode] = useState("place");
+  const [subType, setSubType] = useState('dist');
+  const [signal, setSignal] = useState(false);
 
-  const [places, setPlaces] = useState([]);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isKeywordOpen, setIsKeywordOpen] = useState(false);
-  const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
+  const { location } = useGeoLocation(geolocationOptions);
+  
+  const [mapLocation, setMapLocation] = useState({});
+  const [placeId,setPlaceId] = useState({});
+  const [title,setTitle] = useState('');
+  const [isVisible,setIsVisible] = useState(false);
+  const [bookmark, setBookmark] = useState(true);
 
-  const fetchNearbyPlaces = async (coordinate) => {
-    try {
-      const response = await getPlacesByDistService("HOSPITAL",false, coordinate.latitude, coordinate.longitude);
-      if (response.success && response.data) {
-        let fetchDatas = [];
-        response.data.forEach(i => fetchDatas.push(i.placeResponse));
-        setPlaces(fetchDatas);
-      }
-    } catch (e) {
-      console.warn("장소 데이터를 불러오지 못했습니다.");
-    }
+  const panelVariants = { hidden:{opacity:0, y:6}, show:{opacity:1, y:0} };
+
+  const handleVisible = () => {
+    setIsVisible(false);
   };
 
-  const handleAllowLocation = () => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coord = {
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude
-        };
-        setMyLocation(coord);        // 마커 위치 갱신
-        setMapCenter(coord);         // 지도 중심 이동
-        fetchNearbyPlaces(coord);
-        setIsLocationModalOpen(false);
-      },
-      () => {
-        setMyLocation(DEFAULT_COORDINATE);
-        setMapCenter(DEFAULT_COORDINATE);
-        fetchNearbyPlaces(DEFAULT_COORDINATE);
-        setIsLocationModalOpen(false);
-      }
-    );
+  const handleMode = (mode) => {
+     setMode(mode);
+     setSubType('dist');
   };
 
-  const handleDenyLocation = () => {
-    setMyLocation(DEFAULT_COORDINATE);
-    setMapCenter(DEFAULT_COORDINATE);
-    fetchNearbyPlaces(DEFAULT_COORDINATE);
-    setIsLocationModalOpen(false);
+  const handleToggleBookmark = async () => {
+      let bookmarkResponse;
+      if (!bookmark){
+          bookmarkResponse = await saveBookmarkService(placeId);
+          const bid = await isBookmarkService(placeId);
+          setBookmark(bid.data);
+      }else{
+          bookmarkResponse = await deleteBookmarkService(bookmark);
+          setBookmark(null);
+      }
+      toast.success(bookmarkResponse.message, {
+          position: "top-center",
+          autoClose: 2000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+      });
+      setSignal(!signal);
+  }
+  const setDetailContents = async (content) => {
+      const id = content.id;
+      const title = content.placeName || content.name;
+      const boormakrResponse = await isBookmarkService(id);
+      setBookmark(boormakrResponse.data);
+      setPlaceId(id);
+      setTitle(title);
+      setMapLocation({ latitude : content.latitude, longitude : content.longitude });
+      setIsVisible(true);
+  };
+
+  const handleSubTypeChange = (type) => {
+    setSubType(type);
   };
 
   return (
-    <div className={classes.map_page_wrapper}>
-      <Header />
-
-      <Modal isOpen={isLocationModalOpen} onClose={handleDenyLocation}>
-        <div className={classes.modalContent}>
-          <h3>위치 정보 제공</h3>
-          <p>현재 위치를 사용하여 주변 장소를 검색하시겠습니까?</p>
-          <button onClick={handleAllowLocation}>예, 위치 사용</button>
-          <button onClick={handleDenyLocation}>아니요, 기본 위치 사용</button>
+    <>
+      <main className={classes.mainContainer}>
+        <div className={classes.sectionContainer}>
+          <div className={classes.modeContainer}>
+              <SettingBar
+                mode={mode}
+                onChangeMode={handleMode}
+              />
+          </div>
+          <AnimatePresence mode="wait">
+              {mode === "place" && (
+                <motion.div key="place" variants={panelVariants} initial="hidden" animate="show" exit="hidden">
+                  <KeywordForm onDetail={setDetailContents} onSelect={setDetailContents}/>
+                  <div className={classes.subTypeSelector}>
+                    <span className={`${classes.subType} ${subType === "dist" ? classes.activeSubType : ""}`}
+                      onClick={() => handleSubTypeChange("dist")}>  거리순  </span>
+                    <span className={`${classes.subType} ${subType === "filter" ? classes.activeSubType : ""}`}
+                      onClick={() => handleSubTypeChange("filter")}>  분류 검색 </span>
+                    <span
+                      className={`${classes.subType} ${subType === "openHos" ? classes.activeSubType : ""}`}
+                      onClick={() => handleSubTypeChange("openHos")}>
+                        진료중 병원
+                    </span>
+                    <span
+                      className={`${classes.subType} ${subType === "openPhar" ? classes.activeSubType : ""}`}
+                      onClick={() => handleSubTypeChange("openPhar")}>
+                        영업중 약국
+                    </span>
+                  </div>
+                  {subType !== "filter" && <PlaceContentList type={subType} onSelect={setDetailContents} location={location}/>}
+                  {subType === "filter" && <FilterForm onSelect={setDetailContents}/>}
+                </motion.div>
+              )}  
+          </AnimatePresence>
+          <AnimatePresence mode="wait">
+              {mode === "bookmark" && (
+                <motion.div key="bookmark" variants={panelVariants} initial="hidden" animate="show" exit="hidden">
+                  <KeywordForm onDetail={setDetailContents} onSelect={setDetailContents}/>
+                  <BookmarkList onSelect={setDetailContents} location={location} signal={signal}/> 
+                </motion.div>
+              )}  
+          </AnimatePresence>
         </div>
-      </Modal>
-
-      <div className={classes.button_panel}>
-        <EmergencyButton center={myLocation} onSetPlaces={(p) => setPlaces(p.slice(0, 50))} />
-        <button onClick={() => setIsFilterOpen(true)}>필터 선택</button>
-        <button onClick={() => setIsKeywordOpen(true)}>주소 입력</button>
-      </div>
-
-      <PlaceMap coordinate={mapCenter} myLocation={myLocation} places={places} onSelectRoadView={setRoadViewPlace} />
-
-      <Modal isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)}>
-        <FilterForm
-          onSetPlaces={(data) => {
-            setPlaces(data.slice(0, 50));
-            setIsFilterOpen(false);
-          }}
-        />
-      </Modal>
-
-      <Modal isOpen={isKeywordOpen} onClose={() => setIsKeywordOpen(false)}>
-        <KeywordForm
-          onSelectPlace={(place) => {
-            setMapCenter({ latitude: place.latitude, longitude: place.longitude });
-            setPlaces([place]);
-            setIsKeywordOpen(false);
-          }}
-        />
-      </Modal>
-
-       {/*로드뷰 영역: 오른쪽 고정 위치 */}
-      {roadViewPlace && (
-        <div className={classes.roadviewOverlay}>
-          <button className={classes.closeRoadview} onClick={() => setRoadViewPlace(null)}>✕</button>
-          <RoadView location={{ latitude: roadViewPlace.latitude, longitude: roadViewPlace.longitude }} />
+        <div className={classes.mapContainer}>
+          <AnimatePresence mode="wait">
+            {isVisible && (
+              <motion.div key="detail" variants={panelVariants} initial="hidden" animate="show" exit="hidden" className={classes.modalContainer}>
+                  <header className={classes.modalHeader}>
+                    <div className={classes.exitIcon}>  
+                        <IoIosArrowBack size={20} onClick={handleVisible}/>
+                    </div>
+                    <p className={classes.headerText}>{title}</p>
+                    <button
+                      className={`${classes.starButton} ${bookmark ? classes.starActive : ""}`}
+                      onClick={handleToggleBookmark}
+                    >
+                      {bookmark ? <FaStar size={18} /> : <FaRegStar size={18} />}
+                    </button>
+                  </header>
+                  {placeId && <PlaceDetail location={location} id={placeId}/>}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <KakaoMap location={mapLocation} onSelect={setDetailContents} id={placeId}/>
         </div>
-      )}
-
-      <Footer />
-    </div>
+      </main>
+      <Footer/>
+    </>
   );
 };
 

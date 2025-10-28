@@ -1,6 +1,7 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 import { reIssueTokenService } from "./AuthService";
+import { v4 as uuidv4 } from 'uuid';
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_CONFIG_ACTIVE === 'local' 
@@ -92,7 +93,10 @@ apiClient.interceptors.response.use(
 export const createChatRoomService = async (chatRoomCreateRequest) => {
 
     try{
-        const chatRoomResponse = await apiClient.post("",chatRoomCreateRequest);
+        const idempotencyKey = uuidv4();
+        const chatRoomResponse = await apiClient.post("",chatRoomCreateRequest,{ 
+                headers: { 'Idempotency-Key': idempotencyKey },
+        });
         return await chatRoomResponse.data;
     }catch(error){
         if (error.response){
@@ -203,8 +207,10 @@ export const getisJoinChatRoomService = async (roomId) => {
 
 export const joinChatRoomService = async (roomId, nickname) => {
   try {
+    const idempotencyKey = uuidv4();
     const chatRoomResponse = await apiClient.post(`/join/${roomId}`, null, {
-      params: { nickname }
+      params: { nickname },
+      headers: { 'Idempotency-Key': idempotencyKey },
     });
     return chatRoomResponse.data;
   } catch (error) {
@@ -250,7 +256,8 @@ export const clearUnreadMessageService = async (roomId) => {
 export const toggleChatRoomService = async (roomId) => {
 
     try{
-        const toggleResponse = await apiClient.post(`/pin/${roomId}`);
+        const idempotencyKey = uuidv4();
+        const toggleResponse = await apiClient.post(`/pin/${roomId}`,{ headers: { 'Idempotency-Key': idempotencyKey }});
         return await toggleResponse.data;
     }catch(error){
         if (error.response){

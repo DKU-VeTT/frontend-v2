@@ -1,6 +1,7 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 import { reIssueTokenService } from "./AuthService";
+import { v4 as uuidv4 } from 'uuid';
 
 const apiClient = axios.create({
     baseURL: import.meta.env.VITE_CONFIG_ACTIVE === 'local' 
@@ -91,7 +92,8 @@ apiClient.interceptors.response.use(
 export const logoutService = async () => {
 
     try{
-        const logoutResponse = await apiClient.post('/logout');
+        const idempotencyKey = uuidv4();
+        const logoutResponse = await apiClient.post('/logout',null,{ headers: { 'Idempotency-Key': idempotencyKey }});
         return await logoutResponse.data;
     }catch(error){
         if (error.response){
